@@ -1,0 +1,55 @@
+name: Build EchoCheckin iOS
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Build for iOS Simulator
+        run: |
+          xcodebuild \
+            -project EchoCheckin.xcodeproj \
+            -scheme EchoCheckin \
+            -destination 'generic/platform=iOS Simulator' \
+            -configuration Release \
+            CODE_SIGNING_ALLOWED=NO \
+            build
+
+      - name: Archive unsigned iOS app
+        run: |
+          xcodebuild \
+            -project EchoCheckin.xcodeproj \
+            -scheme EchoCheckin \
+            -sdk iphoneos \
+            -configuration Release \
+            -archivePath build/EchoCheckin.xcarchive \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            archive
+
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p build/Payload
+          cp -r build/EchoCheckin.xcarchive/Products/Applications/EchoCheckin.app build/Payload/
+          cd build
+          zip -r EchoCheckin-unsigned.ipa Payload
+
+      - name: Upload unsigned IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: EchoCheckin-unsigned-ipa
+          path: build/EchoCheckin-unsigned.ipa
